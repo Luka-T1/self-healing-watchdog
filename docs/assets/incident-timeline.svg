@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 348" width="900" height="348" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="900" height="348" fill="#ffffff"/>
+<text x="24" y="30" font-size="18" font-weight="600" fill="#1f2933">Incident timeline: flaky (resolved)</text>
+<text x="24" y="52" font-size="13" fill="#52606d">Suspected cause: oom | 2 restart(s) | 5.2s total</text>
+<line x1="230" y1="100.0" x2="860" y2="100.0" stroke="#e4e7eb"/>
+<text x="218" y="104.0" font-size="12" text-anchor="end" fill="#323f4b">Health check failed</text>
+<circle cx="230.0" cy="100.0" r="6" fill="#d64545"/>
+<text x="230.0" y="89.0" font-size="10" text-anchor="middle" fill="#616e7c">+0.0s</text>
+<circle cx="478.5" cy="100.0" r="6" fill="#d64545"/>
+<text x="478.5" y="89.0" font-size="10" text-anchor="middle" fill="#616e7c">+2.0s</text>
+<line x1="230" y1="144.0" x2="860" y2="144.0" stroke="#e4e7eb"/>
+<text x="218" y="148.0" font-size="12" text-anchor="end" fill="#323f4b">Diagnosis</text>
+<circle cx="230.1" cy="144.0" r="6" fill="#e8912d"/>
+<text x="230.1" y="133.0" font-size="10" text-anchor="middle" fill="#616e7c">+0.0s</text>
+<circle cx="478.5" cy="144.0" r="6" fill="#e8912d"/>
+<text x="478.5" y="133.0" font-size="10" text-anchor="middle" fill="#616e7c">+2.0s</text>
+<line x1="230" y1="188.0" x2="860" y2="188.0" stroke="#e4e7eb"/>
+<text x="218" y="192.0" font-size="12" text-anchor="end" fill="#323f4b">Restart scheduled (backoff)</text>
+<circle cx="230.1" cy="188.0" r="6" fill="#7b8794"/>
+<text x="230.1" y="177.0" font-size="10" text-anchor="middle" fill="#616e7c">+0.0s</text>
+<circle cx="478.5" cy="188.0" r="6" fill="#7b8794"/>
+<text x="478.5" y="177.0" font-size="10" text-anchor="middle" fill="#616e7c">+2.0s</text>
+<line x1="230" y1="232.0" x2="860" y2="232.0" stroke="#e4e7eb"/>
+<text x="218" y="236.0" font-size="12" text-anchor="end" fill="#323f4b">Service restarted</text>
+<circle cx="353.3" cy="232.0" r="6" fill="#2f7de1"/>
+<text x="353.3" y="221.0" font-size="10" text-anchor="middle" fill="#616e7c">+1.0s</text>
+<circle cx="727.5" cy="232.0" r="6" fill="#2f7de1"/>
+<text x="727.5" y="221.0" font-size="10" text-anchor="middle" fill="#616e7c">+4.1s</text>
+<line x1="230" y1="276.0" x2="860" y2="276.0" stroke="#e4e7eb"/>
+<text x="218" y="280.0" font-size="12" text-anchor="end" fill="#323f4b">Recovered</text>
+<circle cx="860.0" cy="276.0" r="6" fill="#2e9e5b"/>
+<text x="860.0" y="265.0" font-size="10" text-anchor="middle" fill="#616e7c">+5.2s</text>
+<line x1="230" y1="312" x2="860" y2="312" stroke="#9aa5b1"/>
+<line x1="230.0" y1="312" x2="230.0" y2="317" stroke="#9aa5b1"/>
+<text x="230.0" y="332" font-size="10" text-anchor="middle" fill="#616e7c">0.0s</text>
+<line x1="387.5" y1="312" x2="387.5" y2="317" stroke="#9aa5b1"/>
+<text x="387.5" y="332" font-size="10" text-anchor="middle" fill="#616e7c">1.3s</text>
+<line x1="545.0" y1="312" x2="545.0" y2="317" stroke="#9aa5b1"/>
+<text x="545.0" y="332" font-size="10" text-anchor="middle" fill="#616e7c">2.6s</text>
+<line x1="702.5" y1="312" x2="702.5" y2="317" stroke="#9aa5b1"/>
+<text x="702.5" y="332" font-size="10" text-anchor="middle" fill="#616e7c">3.9s</text>
+<line x1="860.0" y1="312" x2="860.0" y2="317" stroke="#9aa5b1"/>
+<text x="860.0" y="332" font-size="10" text-anchor="middle" fill="#616e7c">5.2s</text>
+</svg>

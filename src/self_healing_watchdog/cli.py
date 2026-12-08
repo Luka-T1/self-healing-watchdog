@@ -30,7 +30,10 @@ def cmd_run(args: argparse.Namespace) -> int:
     stop = threading.Event()
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
-    print(f"watchdog {__version__}: monitoring {len(cfg.services)} service(s), Ctrl+C to stop")
+    print(
+        f"watchdog {__version__}: monitoring {len(cfg.services)} service(s), Ctrl+C to stop",
+        flush=True,
+    )
     wd.run(duration=args.duration, stop=stop)
     print(f"{len(wd.incidents)} incident(s) recorded in {cfg.report_dir}/")
     return 0
