@@ -1,0 +1,20 @@
+# Demo: a service that crashes twice with an out-of-memory error, then stays up.
+# Run:  watchdog run examples/demo.yaml --duration 30
+interval: 1
+report_dir: reports
+
+services:
+  - name: flaky
+    command: "{python} examples/flaky_service.py --port 8099 --fail-starts 2"
+    check:
+      type: http
+      url: http://127.0.0.1:8099/health
+      timeout: 1
+    startup_grace: 1
+    failure_threshold: 2
+    restart:
+      backoff_base: 1      # waits 1s, then 2s, then 4s ...
+      backoff_factor: 2
+      backoff_max: 30
+      max_restarts: 5      # circuit breaker: at most 5 restarts ...
+      window: 300          # ... per 300 seconds

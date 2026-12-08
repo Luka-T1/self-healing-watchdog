@@ -1,0 +1,27 @@
+# Annotated example for an edge gateway. Not runnable as-is: adapt commands and ports.
+interval: 5
+report_dir: /var/log/watchdog/incidents
+
+# Site-specific diagnosis rules are checked before the built-in ones.
+rules:
+  - name: modbus-timeout
+    pattern: "modbus.*(timeout|no response)"
+    category: field-bus-offline
+    description: The field bus device stopped answering.
+    extra_delay: 5
+
+# Optional MQTT notifications (pip install "self-healing-watchdog[mqtt]").
+# mqtt:
+#   host: 10.0.0.10
+#   topic: plant/watchdog
+
+services:
+  - name: opc-gateway            # managed: the watchdog starts, captures logs and restarts it
+    command: ["/opt/gateway/bin/gateway", "--config", "/etc/gateway.toml"]
+    check: {type: tcp, host: 127.0.0.1, port: 4840}
+    restart: {backoff_base: 2, backoff_max: 120, max_restarts: 4, window: 600, cooldown: 900}
+
+  - name: mqtt-broker            # external: only checked, healed through restart_command
+    restart_command: ["systemctl", "restart", "mosquitto"]
+    log_file: /var/log/mosquitto/mosquitto.log
+    check: {type: tcp, port: 1883}
