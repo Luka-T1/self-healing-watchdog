@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-09
+
+### Added
+
+- YAML service configuration with validation.
+- HTTP, TCP and process health checks, plus a managed process supervisor with log capture.
+- Regex rule engine that diagnoses root causes (`oom`, `port-in-use`, `dependency-down`,
+  `crash-loop`, `disk-full`, ...) from recent log lines; custom rules take priority.
+- Exponential backoff and a sliding-window restart budget that opens a circuit breaker.
+- Incident reports as Markdown, JSON and an SVG timeline.
+- `watchdog` CLI with `run`, `check` and `report` commands.
+- Optional MQTT notifications behind the `mqtt` extra.
+- Flaky demo service, demo and production example configs, end-to-end test, and CI on Linux and
+  Windows.
