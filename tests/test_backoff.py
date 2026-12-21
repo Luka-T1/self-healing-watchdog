@@ -1,3 +1,5 @@
+import random
+
 import pytest
 
 from self_healing_watchdog.backoff import ExponentialBackoff, RestartBudget
@@ -61,3 +63,40 @@ def test_circuit_stays_open_without_cooldown_and_closes_with_it():
     clock.now = 31
     assert cooled.allow()
     assert cooled.used() == 0
+
+
+def test_default_jitter_keeps_delays_deterministic():
+    b = ExponentialBackoff(base=1, factor=2, maximum=10)
+    assert b.jitter == "none"
+    assert [b.delay(i) for i in range(6)] == [1, 2, 4, 8, 10, 10]
+
+
+@pytest.mark.parametrize("mode, low_fraction", [("full", 0.0), ("equal", 0.5)])
+def test_jitter_stays_within_bounds_and_cap(mode, low_fraction):
+    b = ExponentialBackoff(base=1, factor=2, maximum=10, jitter=mode, rng=random.Random(7))
+    for attempt in range(8):
+        capped = min(2**attempt, 10)
+        for _ in range(200):
+            d = b.delay(attempt)
+            assert capped * low_fraction <= d <= capped
+            assert d <= b.maximum
+
+
+def test_jitter_actually_spreads_delays():
+    b = ExponentialBackoff(base=1, factor=2, maximum=60, jitter="full", rng=random.Random(1))
+    assert len({round(b.delay(5), 6) for _ in range(50)}) > 1
+
+
+@pytest.mark.parametrize("mode", ["full", "equal"])
+def test_jitter_is_reproducible_with_a_seed(mode):
+    def series(seed):
+        b = ExponentialBackoff(base=1, factor=2, maximum=30, jitter=mode, rng=random.Random(seed))
+        return [b.delay(i) for i in range(10)]
+
+    assert series(42) == series(42)
+    assert series(42) != series(43)
+
+
+def test_unknown_jitter_mode_rejected():
+    with pytest.raises(ValueError):
+        ExponentialBackoff(jitter="random")

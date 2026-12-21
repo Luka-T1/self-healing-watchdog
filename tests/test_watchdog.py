@@ -55,3 +55,10 @@ def test_backoff_delays_are_recorded_in_timeline(tmp_path):
     msgs = [e.message for e in wd.incidents[0].events if e.kind == "restart_scheduled"]
     assert "in 1.0s" in msgs[0] and "in 2.0s" in msgs[1] and "in 4.0s" in msgs[2]
     wd.shutdown()
+
+
+def test_restart_policy_jitter_reaches_the_backoff(tmp_path):
+    cfg = always_crashing(tmp_path)
+    cfg.services[0].restart.jitter = "equal"
+    wd = Watchdog(cfg, clock=Clock())
+    assert wd.states["crasher"].backoff.jitter == "equal"
