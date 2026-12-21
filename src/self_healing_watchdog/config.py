@@ -11,6 +11,8 @@ from typing import Any, Optional
 
 import yaml
 
+from .backoff import JITTER_MODES
+
 
 class ConfigError(ValueError):
     """Raised when the configuration file is invalid."""
@@ -25,6 +27,7 @@ class RestartPolicy:
     window: float = 300.0
     cooldown: Optional[float] = None  # None: circuit stays open until operator action
     crash_loop_threshold: int = 3
+    jitter: str = "none"  # none, full or equal; see ExponentialBackoff
 
 
 @dataclass
@@ -121,6 +124,11 @@ def _service_from(raw: Any, idx: int) -> ServiceConfig:
     policy = RestartPolicy(**policy_raw)
     if policy.max_restarts < 1:
         raise ConfigError(f"{where}.restart.max_restarts must be >= 1")
+    if policy.jitter not in JITTER_MODES:
+        raise ConfigError(
+            f"{where}.restart.jitter must be one of {', '.join(JITTER_MODES)},"
+            f" got {policy.jitter!r}"
+        )
     return ServiceConfig(
         name=str(raw["name"]),
         check=_check_from(raw, where, managed=command is not None),
