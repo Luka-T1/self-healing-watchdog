@@ -76,7 +76,7 @@ flowchart LR
 
 1. Each service is checked every `interval` seconds (HTTP URL, TCP port, or liveness of the managed process). A dead process is detected immediately; other failures need `failure_threshold` consecutive misses, and a `startup_grace` period after each restart is ignored.
 2. On failure an incident is opened and the last 100 log lines go through the rule engine. Highest rule weight wins, then the number of matching lines. If nothing matches but the service has restarted `crash_loop_threshold` times inside the window, the cause is `crash-loop`.
-3. A restart is scheduled after `backoff_base * factor^attempt` seconds (capped, plus a per-rule extra delay for causes like `port-in-use`). Each restart spends one unit of the budget (`max_restarts` per `window`).
+3. A restart is scheduled after `backoff_base * factor^attempt` seconds (capped, plus a per-rule extra delay for causes like `port-in-use`). Set `restart.jitter` to `full` (uniform in `[0, delay]`) or `equal` (`delay/2` plus uniform in `[0, delay/2]`) so that services which failed together do not all restart at the same moment; the default `none` keeps the delays deterministic, and the per-rule extra delay is always added without jitter. Each restart spends one unit of the budget (`max_restarts` per `window`).
 4. When the budget is gone the circuit opens: the watchdog stops restarting, marks the incident `circuit_open` and writes the report. An optional `cooldown` closes the circuit again automatically.
 5. When the service is healthy again the incident is resolved and its report written to `report_dir`.
 

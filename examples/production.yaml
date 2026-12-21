@@ -19,7 +19,9 @@ services:
   - name: opc-gateway            # managed: the watchdog starts, captures logs and restarts it
     command: ["/opt/gateway/bin/gateway", "--config", "/etc/gateway.toml"]
     check: {type: tcp, host: 127.0.0.1, port: 4840}
-    restart: {backoff_base: 2, backoff_max: 120, max_restarts: 4, window: 600, cooldown: 900}
+    # jitter: none (default), full = uniform in [0, delay], equal = delay/2 + uniform in [0, delay/2].
+    # Use it when several services share a dependency, so they do not all restart at once.
+    restart: {backoff_base: 2, backoff_max: 120, max_restarts: 4, window: 600, cooldown: 900, jitter: full}
 
   - name: mqtt-broker            # external: only checked, healed through restart_command
     restart_command: ["systemctl", "restart", "mosquitto"]

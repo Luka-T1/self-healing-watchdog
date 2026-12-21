@@ -38,3 +38,19 @@ def test_tcp_check_inferred_from_port():
 def test_invalid_configs_rejected(data):
     with pytest.raises(ConfigError):
         parse_config(data)
+
+
+def _service_with_restart(restart):
+    return {"services": [{"name": "a", "command": "x", "check": {"port": 1}, "restart": restart}]}
+
+
+def test_jitter_defaults_to_none_and_accepts_known_modes():
+    assert parse_config(_service_with_restart({})).services[0].restart.jitter == "none"
+    for mode in ("none", "full", "equal"):
+        cfg = parse_config(_service_with_restart({"jitter": mode}))
+        assert cfg.services[0].restart.jitter == mode
+
+
+def test_unknown_jitter_mode_is_a_config_error():
+    with pytest.raises(ConfigError, match="jitter"):
+        parse_config(_service_with_restart({"jitter": "sometimes"}))

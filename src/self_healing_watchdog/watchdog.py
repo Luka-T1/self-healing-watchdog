@@ -52,7 +52,10 @@ class Watchdog:
             s.name: ServiceState(
                 cfg=s,
                 backoff=ExponentialBackoff(
-                    s.restart.backoff_base, s.restart.backoff_factor, s.restart.backoff_max
+                    s.restart.backoff_base,
+                    s.restart.backoff_factor,
+                    s.restart.backoff_max,
+                    jitter=s.restart.jitter,
                 ),
                 budget=RestartBudget(
                     s.restart.max_restarts, s.restart.window, s.restart.cooldown, clock
