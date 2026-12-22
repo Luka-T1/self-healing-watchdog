@@ -136,12 +136,34 @@ def render_markdown(inc: Incident) -> str:
     ]
     if cause.get("evidence"):
         lines += ["Evidence from the logs:", "", "```text", *cause["evidence"], "```", ""]
+    actions = [e for e in inc.events if e.kind == "action"]
+    if actions:
+        lines += [
+            "## Remediation actions",
+            "",
+            "| t+ (s) | Category | Command | Result |",
+            "|---:|---|---|---|",
+        ]
+        for e in actions:
+            lines.append(
+                f"| {e.ts - inc.opened_at:.2f} | {e.data.get('category', '-')} "
+                f"| `{' '.join(e.data.get('command', []))}` | {_action_result(e)} |"
+            )
+        lines.append("")
     lines += ["## Timeline", "", "| t+ (s) | Event | Detail |", "|---:|---|---|"]
     for e in inc.events:
         detail = e.message.replace("|", "\\|")
         lines.append(f"| {e.ts - inc.opened_at:.2f} | `{e.kind}` | {detail} |")
     lines.append("")
     return "\n".join(lines)
+
+
+def _action_result(e: Event) -> str:
+    if e.data.get("timed_out"):
+        return "timed out"
+    if e.data.get("error"):
+        return "could not start"
+    return f"exit code {e.data.get('exit_code')}"
 
 
 def render_summary(incidents: list[Incident]) -> str:
@@ -186,6 +208,7 @@ def load_incidents(directory: str | Path) -> list[Incident]:
 _LANES = [
     ("check_failed", "Health check failed", "#d64545"),
     ("diagnosed", "Diagnosis", "#e8912d"),
+    ("action", "Remediation action", "#8e44ad"),
     ("restart_scheduled", "Restart scheduled (backoff)", "#7b8794"),
     ("restarted", "Service restarted", "#2f7de1"),
     ("recovered", "Recovered", "#2e9e5b"),
