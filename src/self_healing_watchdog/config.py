@@ -40,6 +40,14 @@ class CheckSpec:
 
 
 @dataclass
+class ActionSpec:
+    """A command run before a restart when the diagnosis matches its category."""
+
+    command: list[str]
+    timeout: float = 30.0
+
+
+@dataclass
 class ServiceConfig:
     name: str
     check: CheckSpec
@@ -51,6 +59,7 @@ class ServiceConfig:
     startup_grace: float = 1.0
     failure_threshold: int = 2
     restart: RestartPolicy = field(default_factory=RestartPolicy)
+    actions: dict[str, ActionSpec] = field(default_factory=dict)
 
 
 @dataclass
@@ -106,6 +115,35 @@ def _check_from(raw: dict[str, Any], where: str, managed: bool) -> CheckSpec:
     )
 
 
+def _actions_from(raw: Any, where: str) -> dict[str, ActionSpec]:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{where}.actions must be a mapping from category to command")
+    actions = {}
+    for category, spec in raw.items():
+        if not isinstance(category, str) or not category.strip():
+            raise ConfigError(f"{where}.actions: category names must be non-empty strings")
+        at = f"{where}.actions.{category}"
+        if isinstance(spec, dict):
+            unknown = set(spec) - {"command", "timeout"}
+            if unknown:
+                raise ConfigError(f"{at}: unknown keys {sorted(unknown)}")
+            if "command" not in spec:
+                raise ConfigError(f"{at}: missing 'command'")
+            try:
+                timeout = float(spec.get("timeout", 30.0))
+            except (TypeError, ValueError) as exc:
+                raise ConfigError(f"{at}.timeout must be a number") from exc
+            command = _split_command(spec["command"], at)
+        else:
+            command, timeout = _split_command(spec, at), 30.0
+        if timeout <= 0:
+            raise ConfigError(f"{at}.timeout must be > 0")
+        actions[category] = ActionSpec(command=command, timeout=timeout)
+    return actions
+
+
 def _service_from(raw: Any, idx: int) -> ServiceConfig:
     where = f"services[{idx}]"
     if not isinstance(raw, dict) or not raw.get("name"):
@@ -140,6 +178,7 @@ def _service_from(raw: Any, idx: int) -> ServiceConfig:
         startup_grace=float(raw.get("startup_grace", 1.0)),
         failure_threshold=int(raw.get("failure_threshold", 2)),
         restart=policy,
+        actions=_actions_from(raw.get("actions"), where),
     )
 
 
