@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import subprocess
 import threading
 import time
@@ -14,7 +15,7 @@ from .checks import CheckResult, run_check
 from .config import Config, ServiceConfig
 from .incidents import CIRCUIT_OPEN, OPEN, RESOLVED, Incident, write_incident
 from .notify import Notifier
-from .rules import RuleEngine
+from .rules import Diagnosis, RuleEngine
 from .supervisor import ManagedProcess, tail_file
 
 log = logging.getLogger("watchdog")
@@ -169,11 +170,66 @@ class Watchdog:
             )
             self._persist(st)
             return
+        self._run_action(st, diag)
         delay = st.backoff.delay(st.attempt) + self.engine.extra_delay_for(diag)
         st.attempt += 1
         st.restart_due = now + delay
         self._emit(st, "restart_scheduled", f"restart #{st.attempt} in {delay:.1f}s (backoff)")
         self._persist(st)
+
+    def _run_action(self, st: ServiceState, diag: Diagnosis) -> None:
+        """Run the remediation action for the diagnosed category, if one is configured.
+
+        The command runs without a shell and with a timeout. Its outcome is recorded as an
+        ``action`` event; a failure never blocks the restart that follows.
+        """
+        action = st.cfg.actions.get(diag.category)
+        if action is None:
+            return
+        name = " ".join(action.command)
+        env = {**os.environ, **st.cfg.env} if st.cfg.env else None
+        try:
+            proc = subprocess.run(
+                action.command,
+                cwd=st.cfg.cwd,
+                env=env,
+                timeout=action.timeout,
+                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except subprocess.TimeoutExpired:
+            self._emit(
+                st,
+                "action",
+                f"{diag.category} action timed out after {action.timeout:g}s: {name}",
+                category=diag.category,
+                command=action.command,
+                exit_code=None,
+                timed_out=True,
+            )
+            return
+        except OSError as exc:
+            self._emit(
+                st,
+                "action",
+                f"{diag.category} action could not start: {exc}",
+                category=diag.category,
+                command=action.command,
+                exit_code=None,
+                timed_out=False,
+                error=str(exc),
+            )
+            return
+        self._emit(
+            st,
+            "action",
+            f"{diag.category} action exited with code {proc.returncode}: {name}",
+            category=diag.category,
+            command=action.command,
+            exit_code=proc.returncode,
+            timed_out=False,
+        )
 
     def _do_restart(self, st: ServiceState) -> None:
         st.restart_due = None

@@ -22,6 +22,11 @@ services:
     # jitter: none (default), full = uniform in [0, delay], equal = delay/2 + uniform in [0, delay/2].
     # Use it when several services share a dependency, so they do not all restart at once.
     restart: {backoff_base: 2, backoff_max: 120, max_restarts: 4, window: 600, cooldown: 900, jitter: full}
+    # Commands run before the restart when the diagnosis matches the category.
+    # No shell is used; the exit code or timeout goes into the incident timeline.
+    actions:
+      field-bus-offline: ["/opt/gateway/bin/reset-modbus"]
+      disk-full: {command: ["/opt/gateway/bin/cleanup", "--logs"], timeout: 60}
 
   - name: mqtt-broker            # external: only checked, healed through restart_command
     restart_command: ["systemctl", "restart", "mosquitto"]
