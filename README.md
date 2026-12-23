@@ -5,7 +5,7 @@ A cross-platform service watchdog for industrial and edge setups that health-che
 [![CI](https://github.com/Luka-T1/self-healing-watchdog/actions/workflows/ci.yml/badge.svg)](https://github.com/Luka-T1/self-healing-watchdog/actions/workflows/ci.yml)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-informational)
+![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-informational)
 
 ## Demo
 
@@ -151,8 +151,8 @@ The test suite (rules, backoff, restart budget, reports, CLI, MQTT payloads and 
 
 | Version | Status | Scope |
 |---|---|---|
-| **v0.1.0** | released | HTTP/TCP/process checks, regex rule engine, exponential backoff, restart budget with circuit breaker, Markdown/JSON/SVG incident reports, `run`/`check`/`report` CLI, optional MQTT hook, flaky-service demo |
-| v0.2.0 | planned | Backoff jitter, per-category remediation actions, hot config reload |
+| v0.1.0 | released | HTTP/TCP/process checks, regex rule engine, exponential backoff, restart budget with circuit breaker, Markdown/JSON/SVG incident reports, `run`/`check`/`report` CLI, optional MQTT hook, flaky-service demo |
+| **v0.2.0** | released | Backoff jitter, per-category remediation actions, hot config reload |
 | v0.3.0 | planned | Service dependencies, Prometheus metrics, systemd and Windows service packaging |
 
 ## License

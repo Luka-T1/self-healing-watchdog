@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "self-healing-watchdog"
-version = "0.1.0"
+version = "0.2.0"
 description = "Cross-platform service watchdog: health checks, log-based diagnosis, backoff remediation with a restart budget, and incident reports."
 readme = "README.md"
 requires-python = ">=3.9"
