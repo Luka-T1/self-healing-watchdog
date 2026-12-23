@@ -12,9 +12,10 @@ from typing import Callable, Optional
 
 from .backoff import ExponentialBackoff, RestartBudget
 from .checks import CheckResult, run_check
-from .config import Config, ServiceConfig
+from .config import Config, ConfigError, ServiceConfig
 from .incidents import CIRCUIT_OPEN, OPEN, RESOLVED, Incident, write_incident
 from .notify import Notifier
+from .reload import ConfigWatcher
 from .rules import Diagnosis, RuleEngine
 from .supervisor import ManagedProcess, tail_file
 
@@ -37,6 +38,16 @@ class ServiceState:
     started: bool = False
 
 
+def _backoff_for(s: ServiceConfig) -> ExponentialBackoff:
+    r = s.restart
+    return ExponentialBackoff(r.backoff_base, r.backoff_factor, r.backoff_max, jitter=r.jitter)
+
+
+def _process_spec(s: ServiceConfig) -> tuple:
+    """The fields whose change requires a managed process to be restarted on reload."""
+    return (s.command, s.cwd, s.env)
+
+
 class Watchdog:
     def __init__(
         self,
@@ -49,21 +60,16 @@ class Watchdog:
         self.clock = clock
         self.engine = RuleEngine.from_config(config.rules)
         self.incidents: list[Incident] = []
-        self.states = {
-            s.name: ServiceState(
-                cfg=s,
-                backoff=ExponentialBackoff(
-                    s.restart.backoff_base,
-                    s.restart.backoff_factor,
-                    s.restart.backoff_max,
-                    jitter=s.restart.jitter,
-                ),
-                budget=RestartBudget(
-                    s.restart.max_restarts, s.restart.window, s.restart.cooldown, clock
-                ),
-            )
-            for s in config.services
-        }
+        self.states = {s.name: self._new_state(s) for s in config.services}
+
+    def _new_state(self, s: ServiceConfig) -> ServiceState:
+        return ServiceState(
+            cfg=s,
+            backoff=_backoff_for(s),
+            budget=RestartBudget(
+                s.restart.max_restarts, s.restart.window, s.restart.cooldown, self.clock
+            ),
+        )
 
     # ------------------------------------------------------------------ events
     def _emit(self, st: ServiceState, kind: str, message: str, **data) -> None:
@@ -251,22 +257,109 @@ class Watchdog:
         st.incident = None
         st.attempt = 0
 
+    # ------------------------------------------------------------------ reload
+    def apply_config(self, new: Config) -> dict[str, list[str]]:
+        """Switch to ``new`` between ticks and return what changed, by service name.
+
+        Added services start on the next tick and removed ones are stopped. A managed
+        process is restarted only if its ``command``, ``cwd`` or ``env`` changed; every
+        other service keeps its process, open incident and restart budget, and simply
+        picks up the new settings. Raises ``ConfigError`` before changing anything if
+        the new rules are invalid.
+        """
+        try:
+            engine = RuleEngine.from_config(new.rules)
+        except ValueError as exc:
+            raise ConfigError(str(exc)) from exc
+        wanted = {s.name for s in new.services}
+        summary: dict[str, list[str]] = {"added": [], "removed": [], "restarted": [], "updated": []}
+        for name in [n for n in self.states if n not in wanted]:
+            st = self.states.pop(name)
+            if st.proc:
+                st.proc.stop()
+            if st.incident is not None and st.incident.status != RESOLVED:
+                self._emit(st, "service_removed", "service removed from the config")
+                self._persist(st)
+            summary["removed"].append(name)
+
+        states: dict[str, ServiceState] = {}
+        for s in new.services:
+            st = self.states.get(s.name)
+            if st is None:
+                states[s.name] = self._new_state(s)
+                summary["added"].append(s.name)
+                continue
+            states[s.name] = st
+            if st.cfg == s:
+                continue
+            if _process_spec(st.cfg) != _process_spec(s):
+                if st.proc:
+                    st.proc.stop()
+                    st.proc = None
+                if s.command:
+                    # spawn with the new command on the next tick
+                    st.started, st.restart_due = False, None
+                summary["restarted"].append(s.name)
+            else:
+                summary["updated"].append(s.name)
+            if st.cfg.restart != s.restart:
+                st.backoff = _backoff_for(s)
+                st.budget.max_restarts = s.restart.max_restarts
+                st.budget.window = s.restart.window
+                st.budget.cooldown = s.restart.cooldown
+            st.cfg = s
+            if st.proc:
+                st.proc.cfg = s
+
+        if new.mqtt != self.config.mqtt:
+            log.warning("mqtt settings changed; they take effect after the watchdog restarts")
+        rules_changed = new.rules != self.config.rules
+        self.states, self.engine, self.config = states, engine, new
+        parts = [f"{k} {', '.join(v)}" for k, v in summary.items() if v]
+        if rules_changed:
+            parts.append("rules updated")
+        message = "; ".join(parts) or "no service changes"
+        log.info("config reloaded: %s", message)
+        self.notifier.notify(
+            {"service": "*", "kind": "config_reloaded", "message": message, **summary}
+        )
+        return summary
+
     # --------------------------------------------------------------------- run
     def check_once(self) -> dict[str, CheckResult]:
         """One-shot health check of every service (does not start or restart anything)."""
         return {name: run_check(st.cfg.check) for name, st in self.states.items()}
 
-    def run(self, duration: Optional[float] = None, stop: Optional[threading.Event] = None) -> None:
+    def run(
+        self,
+        duration: Optional[float] = None,
+        stop: Optional[threading.Event] = None,
+        watcher: Optional[ConfigWatcher] = None,
+    ) -> None:
+        """Tick every ``interval`` seconds; with a ``watcher``, reload the config between ticks."""
         stop = stop or threading.Event()
         deadline = None if duration is None else self.clock() + duration
         try:
             while not stop.is_set():
                 if deadline is not None and self.clock() >= deadline:
                     break
+                if watcher is not None:
+                    self.reload_from(watcher)
                 self.tick()
                 stop.wait(self.config.interval)
         finally:
             self.shutdown()
+
+    def reload_from(self, watcher: ConfigWatcher) -> Optional[dict[str, list[str]]]:
+        """Apply the watcher's new config, if any; on an invalid one keep the current config."""
+        new = watcher.poll()
+        if new is None:
+            return None
+        try:
+            return self.apply_config(new)
+        except ConfigError as exc:
+            log.error("config reload skipped, keeping the current configuration: %s", exc)
+            return None
 
     def shutdown(self) -> None:
         for st in self.states.values():
