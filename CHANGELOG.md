@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `restart.jitter` option (`none`, `full`, `equal`) that randomises exponential backoff delays.
 - Per-category remediation `actions`: a command that runs before the restart when the diagnosis
   matches, with a timeout, recorded in the Markdown, JSON and SVG incident reports.
+- `watchdog run --reload`: hot config reload that starts added services, stops removed ones
+  and restarts a managed process only when its `command`, `cwd` or `env` changed; an invalid
+  file is logged and the previous configuration stays active.
 
 ## [0.1.0] - 2026-12-09
 
