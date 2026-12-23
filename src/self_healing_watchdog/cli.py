@@ -13,6 +13,7 @@ from typing import Optional, Sequence
 from . import __version__
 from .config import ConfigError, load_config
 from .incidents import load_incidents, render_markdown, render_summary, timeline_svg
+from .reload import ConfigWatcher
 from .watchdog import Watchdog
 
 
@@ -27,15 +28,17 @@ def _build_notifier(cfg):
 def cmd_run(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
     wd = Watchdog(cfg, notifier=_build_notifier(cfg))
+    watcher = ConfigWatcher(args.config) if args.reload else None
     stop = threading.Event()
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     print(
-        f"watchdog {__version__}: monitoring {len(cfg.services)} service(s), Ctrl+C to stop",
+        f"watchdog {__version__}: monitoring {len(cfg.services)} service(s)"
+        f"{', reloading on config changes' if watcher else ''}, Ctrl+C to stop",
         flush=True,
     )
-    wd.run(duration=args.duration, stop=stop)
-    print(f"{len(wd.incidents)} incident(s) recorded in {cfg.report_dir}/")
+    wd.run(duration=args.duration, stop=stop, watcher=watcher)
+    print(f"{len(wd.incidents)} incident(s) recorded in {wd.config.report_dir}/")
     return 0
 
 
@@ -74,6 +77,11 @@ def build_parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="monitor and heal the services in a config file")
     run.add_argument("config")
     run.add_argument("--duration", type=float, help="stop after N seconds (default: run forever)")
+    run.add_argument(
+        "--reload",
+        action="store_true",
+        help="watch the config file and apply changes without stopping the watchdog",
+    )
     run.set_defaults(func=cmd_run)
 
     chk = sub.add_parser("check", help="one-shot health check, exit code 1 if any service is down")

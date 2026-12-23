@@ -43,7 +43,7 @@ watchdog run examples/demo.yaml --duration 30      # watch it heal the flaky ser
 watchdog report reports --svg timeline.svg         # Markdown report + SVG timeline
 ```
 
-Other commands: `watchdog check config.yaml` (one-shot health check, exit code 1 if anything is down) and `watchdog report reports --format json`. A fully annotated config lives in [`examples/production.yaml`](examples/production.yaml).
+Add `--reload` to `watchdog run` to apply config edits without stopping the watchdog (see [Hot config reload](#hot-config-reload)). Other commands: `watchdog check config.yaml` (one-shot health check, exit code 1 if anything is down) and `watchdog report reports --format json`. A fully annotated config lives in [`examples/production.yaml`](examples/production.yaml).
 
 Minimal config:
 
@@ -100,6 +100,16 @@ services:
       disk-full: {command: ["/opt/gateway/bin/cleanup", "--logs"], timeout: 60}
 ```
 
+### Hot config reload
+
+`watchdog run config.yaml --reload` polls the modification time of the config file (the same on Windows and Linux) and applies a change between two checks:
+
+- added services start on the next tick, removed services are stopped and an open incident is written with a `service_removed` event;
+- a managed process is restarted only if its own `command`, `cwd` or `env` changed; every other service keeps its process and PID;
+- services that stay keep their open incident and the restarts already counted in their budget, while new thresholds, checks, `restart` limits and `actions` apply from the next tick;
+- changed `rules`, `interval` and `report_dir` take effect immediately; `mqtt` settings need a restart of the watchdog;
+- if the new file is invalid (YAML or validation error, or a broken rule), the error is logged and the watchdog keeps running with the previous configuration until the file is fixed.
+
 ## Results / example report
 
 Real output of the demo run above ([full file](docs/assets/example-incident-report.md)):
@@ -131,7 +141,6 @@ The test suite (rules, backoff, restart budget, reports, CLI, MQTT payloads and 
 
 ## Future ideas
 
-- Jitter on backoff delays to avoid thundering herds on shared dependencies.
 - Dependency graph between services (do not restart A while its dependency B is down).
 - Escalating remediation actions per category (clear a lock file, free a port, reboot a device).
 - Prometheus metrics endpoint and a small web view over the incident store.
